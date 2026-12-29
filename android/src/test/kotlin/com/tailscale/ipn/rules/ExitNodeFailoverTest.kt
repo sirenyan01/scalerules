@@ -340,4 +340,25 @@ class ExitNodeFailoverTest {
     assertEquals("home", recovery.target(cfg, "vps", false, listOf("home", "home2")))
     assertEquals(outageTime, testScheduler.currentTime - back)
   }
+
+  @Test
+  fun coordinationWarningTriggersProbesDespiteOnlineStatus() = runTest {
+    val online = mapOf("home" to true, "home2" to true, "vps" to true)
+    val candidates = PriorityFailoverPolicy.candidates(triple, "home", online, suspectActive = true)
+    assertEquals(listOf("home2", "vps"), candidates)
+    val healthy = PriorityFailoverConfirmation({ true }, { delay(it) })
+    assertNull(healthy.target(triple, "home", true, candidates))
+    val failed = PriorityFailoverConfirmation({ it != "home" }, { delay(it) })
+    assertEquals("home2", failed.target(triple, "home", true, candidates))
+    assertTrue(
+        PriorityFailoverPolicy.candidates(
+                triple,
+                "home",
+                online,
+                running = false,
+                suspectActive = true,
+            )
+            .isEmpty(),
+    )
+  }
 }

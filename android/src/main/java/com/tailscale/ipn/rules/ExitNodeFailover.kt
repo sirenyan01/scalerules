@@ -97,6 +97,7 @@ object PriorityFailoverPolicy {
       controlURL: String? = config.controlURL,
       selfID: String? = config.selfID,
       running: Boolean = true,
+      suspectActive: Boolean = false,
   ): List<String> {
     val index = config.priorityIDs.indexOf(selected)
     if (
@@ -107,8 +108,11 @@ object PriorityFailoverPolicy {
             config.selfID != selfID
     )
         return emptyList()
-    return if (online[selected] == false) config.priorityIDs.filter { it != selected }
-    else if (config.autoReturn) config.priorityIDs.take(index) else emptyList()
+    return when {
+      online[selected] == false || suspectActive -> config.priorityIDs.filter { it != selected }
+      config.autoReturn -> config.priorityIDs.take(index)
+      else -> emptyList()
+    }
   }
 }
 
