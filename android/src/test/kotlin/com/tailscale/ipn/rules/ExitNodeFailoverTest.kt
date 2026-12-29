@@ -344,8 +344,7 @@ class ExitNodeFailoverTest {
   @Test
   fun coordinationWarningTriggersProbesDespiteOnlineStatus() = runTest {
     val online = mapOf("home" to true, "home2" to true, "vps" to true)
-    val candidates =
-        PriorityFailoverPolicy.candidates(triple, "home", online, suspectActive = true)
+    val candidates = PriorityFailoverPolicy.candidates(triple, "home", online, suspectActive = true)
     assertEquals(listOf("home2", "vps"), candidates)
     val healthy = PriorityFailoverConfirmation({ true }, { delay(it) })
     assertNull(healthy.target(triple, "home", true, candidates))

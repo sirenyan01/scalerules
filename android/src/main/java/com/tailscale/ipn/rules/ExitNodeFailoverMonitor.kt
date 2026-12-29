@@ -138,8 +138,8 @@ class ExitNodeFailoverMonitor(
               for (code in initial.warnings) {
                 val reason =
                     when (code) {
-                      "mapresponse-timeout", "not-in-map-poll" ->
-                          R.string.sr_failover_control_warning
+                      "mapresponse-timeout",
+                      "not-in-map-poll" -> R.string.sr_failover_control_warning
                       else -> R.string.sr_failover_peer_warning
                     }
                 log(context.getString(reason, selectedName))
@@ -309,8 +309,10 @@ internal fun matchesFailoverWarning(
     peer: Tailcfg.Node?,
 ): Boolean =
     when (warning.WarnableCode) {
-      "mapresponse-timeout", "not-in-map-poll" -> true
-      "exit-node-unresponsive", "exit-node-unavailable" -> {
+      "mapresponse-timeout",
+      "not-in-map-poll" -> true
+      "exit-node-unresponsive",
+      "exit-node-unavailable" -> {
         val name = warning.Args?.get("exit-node-name")?.trimEnd('.')
         selectedID != null &&
             (name.isNullOrBlank() ||
