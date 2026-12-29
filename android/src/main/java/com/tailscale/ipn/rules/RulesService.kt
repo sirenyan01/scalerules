@@ -29,6 +29,7 @@ import com.tailscale.ipn.App
 import com.tailscale.ipn.NetworkCandidate
 import com.tailscale.ipn.R
 import com.tailscale.ipn.pickPreferredNetwork
+import com.tailscale.ipn.ui.notifier.Notifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,7 +47,10 @@ class RulesService : Service() {
   private lateinit var failover: ExitNodeFailoverMonitor
   private var registered = false
   private var lastDecision: Pair<ConnectionContext, RuleDecision>? = null
-  private val vpnActive by lazy { App.get().getAppScopedViewModel().vpnActive }
+  private val vpnActive by lazy { App.get().confirmedVpnActive }
+  private var connectAttempts = 0
+  private var previouslyConfirmed = false
+  private val retryTask = Runnable { evaluate(retry = true) }
   private var observedVpnActive: Boolean? = null
   private var decisionMessage: String? = null
   private var requestedVpnActive: Boolean? = null
@@ -58,13 +62,16 @@ class RulesService : Service() {
     } else {
       decisionMessage = null
     }
+    val retryConnect = requestedVpnActive == true && !vpnActive.value
     requestedVpnActive = null
+    if (retryConnect) handler.postDelayed(retryTask, 10_000)
     updateNotification()
   }
   private val evaluateTask = Runnable { evaluate() }
   private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
     if (key == "rules" || key == "rules_enabled" || key == "failover") {
       lastDecision = null
+      handler.removeCallbacks(retryTask)
       if (key == "rules_enabled" && !store.rulesEnabled()) decisionMessage = null
       schedule()
     }
@@ -131,6 +138,15 @@ class RulesService : Service() {
         failoverScope.launch {
           vpnActive.collect { current ->
             if (observedVpnActive != current) {
+              if (current) {
+                previouslyConfirmed = true
+                connectAttempts = 0
+                handler.removeCallbacks(retryTask)
+              } else if (observedVpnActive == true) {
+                failover.refresh(false)
+                handler.removeCallbacks(retryTask)
+                handler.postDelayed(retryTask, 30_000)
+              }
               observedVpnActive = current
               store.log(vpnStatus(current))
               if (requestedVpnActive == null) decisionMessage = null
@@ -140,6 +156,7 @@ class RulesService : Service() {
               decisionMessage = null
               handler.removeCallbacks(requestTimeout)
             }
+            schedule(invalidateFailover = false)
             updateNotification()
           }
         }
@@ -222,22 +239,47 @@ class RulesService : Service() {
     }
   }
 
-  private fun evaluate() {
+  private fun evaluate(retry: Boolean = false) {
     if (!registered) return
     val context = context()
     val rulesEnabled = store.rulesEnabled()
     val decision = RuleEngine.evaluate(if (rulesEnabled) store.rules() else emptyList(), context)
     failover.refresh(
-        context.kind != ConnectionKind.OFFLINE && decision.action != RuleAction.DISCONNECT,
+        context.kind != ConnectionKind.OFFLINE &&
+            decision.action != RuleAction.DISCONNECT &&
+            vpnActive.value,
     )
     if (!rulesEnabled) {
       lastDecision = null
+      handler.removeCallbacks(retryTask)
       updateNotification()
       return
     }
     val signature = context to decision
-    if (signature == lastDecision) return
+    val changed = signature != lastDecision
+    if (changed) {
+      connectAttempts = 0
+      previouslyConfirmed = vpnActive.value
+      handler.removeCallbacks(retryTask)
+    } else if (
+        !retry ||
+            requestedVpnActive != null ||
+            !canRetryVpn(
+                decision.action,
+                context.kind != ConnectionKind.OFFLINE,
+                vpnActive.value,
+                connectAttempts,
+                previouslyConfirmed && Notifier.prefs.value?.WantRunning == false,
+            )
+    ) {
+      return
+    }
     lastDecision = signature
+    val pendingConnect = requestedVpnActive == true
+    if (changed && decision.action != RuleAction.CONNECT) {
+      requestedVpnActive = null
+      handler.removeCallbacks(requestTimeout)
+    }
     val app = App.get()
     val result =
         when (decision.action) {
@@ -245,9 +287,15 @@ class RulesService : Service() {
           RuleAction.CONNECT -> {
             when {
               VpnService.prepare(this) != null -> getString(R.string.sr_vpn_permission)
-              !app.isAbleToStartVPN() -> getString(R.string.sr_vpn_login)
+              !app.isAbleToStartVPN() -> {
+                connectAttempts++
+                if (connectAttempts < 3) handler.postDelayed(retryTask, 30_000)
+                getString(R.string.sr_vpn_login)
+              }
               vpnActive.value -> getString(R.string.sr_vpn_connected)
+              pendingConnect -> getString(R.string.sr_vpn_connect_requested)
               else -> {
+                connectAttempts++
                 trackRequest(true)
                 app.startVPN()
                 getString(R.string.sr_vpn_connect_requested)
@@ -255,7 +303,7 @@ class RulesService : Service() {
             }
           }
           RuleAction.DISCONNECT -> {
-            if (vpnActive.value) {
+            if (vpnActive.value || pendingConnect || Notifier.prefs.value?.WantRunning == true) {
               trackRequest(false)
               app.stopVPN()
               getString(R.string.sr_vpn_disconnect_requested)
