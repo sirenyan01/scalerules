@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 package com.tailscale.ipn.rules
 
-import org.junit.Assert.*
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VpnRecoveryTest {

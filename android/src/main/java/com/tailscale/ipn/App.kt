@@ -191,12 +191,10 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
     NetworkChangeCallback.monitorDnsChanges(connectivityManager, dns)
     initViewModels()
     applicationScope.launch {
-      combine(getAppScopedViewModel().vpnActive, observeAndroidVpn(connectivityManager)) { backend,
-          android ->
-            backend && android
-          }
-          .distinctUntilChanged()
-          .collect { confirmedVpnActive.value = it }
+      val backendVpn = getAppScopedViewModel().vpnActive
+      val androidVpn = observeAndroidVpn(connectivityManager)
+      val confirmed = combine(backendVpn, androidVpn) { backend, android -> backend && android }
+      confirmed.distinctUntilChanged().collect { confirmedVpnActive.value = it }
     }
     applicationScope.launch {
       val restrictionsManager =
