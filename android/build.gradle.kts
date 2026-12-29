@@ -188,7 +188,10 @@ fun computeFdroidVersionCode(): Int {
   val (major, minor, patch) = match.destructured
   require(minor.toInt() < 100 && patch.toInt() < 1000) { "Version component out of range: $name" }
   val platform = if (isTV()) 1 else 0
-  return 400_000_000 + major.toInt() * 1_000_000 + minor.toInt() * 10_000 + patch.toInt() * 10 +
+  return 400_000_000 +
+      major.toInt() * 1_000_000 +
+      minor.toInt() * 10_000 +
+      patch.toInt() * 10 +
       platform
 }
 
