@@ -6,6 +6,8 @@ import android.content.Context
 import com.tailscale.ipn.App
 import com.tailscale.ipn.R
 import com.tailscale.ipn.ui.localapi.Client
+import com.tailscale.ipn.ui.localapi.PingResultHandler
+import com.tailscale.ipn.ui.model.Health
 import com.tailscale.ipn.ui.model.Ipn
 import com.tailscale.ipn.ui.model.Tailcfg
 import com.tailscale.ipn.ui.notifier.Notifier
@@ -43,10 +45,24 @@ class ExitNodeFailoverMonitor(
       val online: Map<String, Boolean?>,
       val eligible: Set<String>,
       val running: Boolean,
+      val names: Map<String, String>,
+      val warnings: Set<String>,
+      val policyForced: Boolean,
   ) {
+    val suspectActive: Boolean
+      get() = online[selectedID] == false || warnings.isNotEmpty()
+
     val candidates: List<String>
       get() =
-          PriorityFailoverPolicy.candidates(config, selectedID, online, controlURL, selfID, running)
+          PriorityFailoverPolicy.candidates(
+              config,
+              selectedID,
+              online,
+              controlURL,
+              selfID,
+              running && !policyForced,
+              suspectActive,
+          )
   }
 
   fun refresh(available: Boolean) {
@@ -63,6 +79,10 @@ class ExitNodeFailoverMonitor(
     // An offline peer can lose its advertised routes. Keep its online state visible.
     val peers = map?.Peers.orEmpty()
     val vpnActive = App.get().confirmedVpnActive.value
+    val selected = prefs?.activeExitNodeID
+    val currentPeer = selected?.let { findFailoverPeer(peers, it) }
+    val health = Notifier.health.value?.Warnings.orEmpty().values.filterNotNull()
+    val currentWarnings = health.filter { matchesFailoverWarning(it, selected, currentPeer) }
     return Snapshot(
         cfg,
         prefs?.ControlURL,
@@ -74,46 +94,95 @@ class ExitNodeFailoverMonitor(
             prefs?.WantRunning == true &&
             Notifier.state.value == Ipn.State.Running &&
             vpnActive,
+        cfg.priorityIDs.associateWith { findFailoverPeer(peers, it)?.displayName ?: it },
+        currentWarnings.map { it.WarnableCode }.toSet(),
+        currentWarnings.any { it.Args?.get("exit-node-policy-forced") == "true" },
     )
   }
 
   fun start() {
     if (job != null) return
     job = scope.launch {
-      val engine = combine(Notifier.netmap, Notifier.prefs, Notifier.state) { _, _, _ -> Unit }
+      val health = Notifier.health
+      val states = combine(Notifier.netmap, Notifier.prefs, Notifier.state) { _, _, _ -> Unit }
+      val engine = combine(states, health) { _, _ -> Unit }
       combine(engine, App.get().confirmedVpnActive, config, ready) { _, _, _, _ ->
             snapshot()
           }
           .distinctUntilChanged()
           .collectLatest { initial ->
-            if (initial.config.primaryID.isNotBlank()) {
-              log(
-                  context.getString(
-                      R.string.sr_failover_diagnostic,
-                      "running=${initial.running}, profile=${initial.config.controlURL == initial.controlURL && initial.config.selfID == initial.selfID}, " +
-                          "priority=${initial.config.priorityIDs.indexOf(initial.selectedID) + 1}, online=${initial.config.priorityIDs.map { initial.online[it] }}",
-                  ),
-              )
+            val matchingProfile =
+                initial.config.controlURL == initial.controlURL &&
+                    initial.config.selfID == initial.selfID
+            if (initial.config.valid && matchingProfile) {
+              val selectedName = initial.names[initial.selectedID] ?: initial.selectedID.orEmpty()
+              for (id in initial.config.priorityIDs) {
+                val status =
+                    when (initial.online[id]) {
+                      true -> R.string.sr_failover_online
+                      false -> R.string.sr_failover_offline
+                      null -> R.string.sr_failover_unknown
+                    }
+                val active =
+                    if (id == initial.selectedID) context.getString(R.string.sr_failover_active)
+                    else ""
+                log(
+                    context.getString(
+                        R.string.sr_failover_node_status,
+                        initial.names[id] ?: id,
+                        context.getString(status),
+                        active,
+                    ),
+                )
+              }
+              for (code in initial.warnings) {
+                val reason =
+                    when (code) {
+                      "mapresponse-timeout", "not-in-map-poll" ->
+                          R.string.sr_failover_control_warning
+                      else -> R.string.sr_failover_peer_warning
+                    }
+                log(context.getString(reason, selectedName))
+              }
             }
             if (initial.candidates.isEmpty()) return@collectLatest
             delay(initial.config.graceSeconds * 1000L)
             while (currentCoroutineContext().isActive && snapshot() == initial) {
               val confirmation =
                   PriorityFailoverConfirmation(
-                      probe = { id -> peer(id)?.let { probe(it) } ?: false },
+                      probe = { id ->
+                        if (
+                            id == initial.selectedID &&
+                                "exit-node-unavailable" in initial.warnings &&
+                                id !in initial.eligible
+                        ) {
+                          val name = initial.names[id] ?: id
+                          log(context.getString(R.string.sr_failover_no_routes, name))
+                          false
+                        } else {
+                          peer(id)?.let { probe(it, initial.warnings.isNotEmpty()) } ?: false
+                        }
+                      },
                       wait = { delay(it) },
                   )
               val targetID =
                   confirmation.target(
                       initial.config,
                       initial.selectedID ?: return@collectLatest,
-                      initial.online[initial.selectedID] == false,
+                      initial.suspectActive,
                       initial.candidates.filter {
-                        initial.online[it] == true && it in initial.eligible
+                        it in initial.eligible &&
+                            (initial.online[it] == true ||
+                                (initial.warnings.isNotEmpty() && initial.online[it] == null))
                       },
                   )
-              if (targetID == null && initial.online[initial.selectedID] == false) {
-                log(context.getString(R.string.sr_failover_no_target))
+              if (targetID == null && initial.suspectActive) {
+                log(
+                    context.getString(
+                        R.string.sr_failover_no_switch,
+                        initial.names[initial.selectedID] ?: initial.selectedID.orEmpty(),
+                    ),
+                )
               }
               if (targetID != null && snapshot() == initial) {
                 // The destination must still offer exit routes when the switch is issued.
@@ -132,22 +201,29 @@ class ExitNodeFailoverMonitor(
   private fun peer(id: String): Tailcfg.Node? =
       findFailoverPeer(Notifier.netmap.value?.Peers.orEmpty(), id)
 
-  private suspend fun probe(peer: Tailcfg.Node): Boolean =
-      suspendCancellableCoroutine { continuation ->
-        Client(scope).ping(peer) { result ->
-          if (continuation.isActive) {
-            val reachable = result.getOrNull()?.Err?.isEmpty() == true
-            log(
-                context.getString(
-                    if (reachable) R.string.sr_failover_probe_ok
-                    else R.string.sr_failover_probe_failed,
-                    peer.displayName,
-                ),
-            )
-            continuation.resume(reachable)
+  private suspend fun probe(peer: Tailcfg.Node, throughTunnel: Boolean): Boolean {
+    val reachable =
+        withTimeoutOrNull(6000) {
+          val requestScope = CoroutineScope(currentCoroutineContext())
+          suspendCancellableCoroutine<Boolean> { continuation ->
+            val client = Client(requestScope)
+            val callback: PingResultHandler = {
+              if (continuation.isActive) {
+                continuation.resume(it.getOrNull()?.Err?.isEmpty() == true)
+              }
+            }
+            if (throughTunnel) client.pingThroughTunnel(peer, callback)
+            else client.ping(peer, callback)
           }
-        }
-      }
+        } == true
+    log(
+        context.getString(
+            if (reachable) R.string.sr_failover_probe_ok else R.string.sr_failover_probe_failed,
+            peer.displayName,
+        ),
+    )
+    return reachable
+  }
 
   private fun switchTo(peer: Tailcfg.Node, initial: Snapshot) {
     if (snapshot() != initial) return
@@ -162,11 +238,11 @@ class ExitNodeFailoverMonitor(
               peer.displayName,
           ),
       )
-      if (result.isSuccess) checkDNSAfterSwitch(peer.StableID, initial)
+      if (result.isSuccess) checkDNSAfterSwitch(peer.StableID, peer.displayName, initial)
     }
   }
 
-  private fun checkDNSAfterSwitch(targetID: String, initial: Snapshot) {
+  private fun checkDNSAfterSwitch(targetID: String, targetName: String, initial: Snapshot) {
     dnsJob?.cancel()
     dnsJob = scope.launch {
       fun current(): Boolean {
@@ -203,6 +279,7 @@ class ExitNodeFailoverMonitor(
         log(
             context.getString(
                 if (available) R.string.sr_failover_dns_ok else R.string.sr_failover_dns_failed,
+                targetName,
             ),
         )
         if (available) return@launch
@@ -224,3 +301,23 @@ class ExitNodeFailoverMonitor(
 internal fun findFailoverPeer(peers: List<Tailcfg.Node>, id: String): Tailcfg.Node? = peers.find {
   it.StableID == id
 }
+
+/** A coordination warning is a reason to probe, not proof that an exit node is offline. */
+internal fun matchesFailoverWarning(
+    warning: Health.UnhealthyState,
+    selectedID: String?,
+    peer: Tailcfg.Node?,
+): Boolean =
+    when (warning.WarnableCode) {
+      "mapresponse-timeout", "not-in-map-poll" -> true
+      "exit-node-unresponsive", "exit-node-unavailable" -> {
+        val name = warning.Args?.get("exit-node-name")?.trimEnd('.')
+        selectedID != null &&
+            (name.isNullOrBlank() ||
+                name == selectedID ||
+                name == peer?.displayName?.trimEnd('.') ||
+                name == peer?.nameWithoutTrailingDot ||
+                name == peer?.Hostinfo?.Hostname)
+      }
+      else -> false
+    }

@@ -88,6 +88,18 @@ class Client(private val scope: CoroutineScope) {
     post(path, timeoutMillis = 2000L, responseHandler = responseHandler)
   }
 
+  /** Check the encrypted data path to a peer without using an external internet endpoint. */
+  fun pingThroughTunnel(peer: Tailcfg.Node, responseHandler: PingResultHandler) {
+    val ip = peer.primaryIPv4Address ?: peer.primaryIPv6Address
+    if (ip.isNullOrEmpty()) {
+      responseHandler(Result.failure(Exception("No IP address for peer $peer")))
+      return
+    }
+
+    val path = "${Endpoint.PING}?ip=$ip&type=TSMP"
+    post(path, timeoutMillis = 5000L, responseHandler = responseHandler)
+  }
+
   /** Query the configured Tailscale resolver, never a public resolver outside the VPN. */
   fun checkDNS(responseHandler: (Result<DNSProbeResponse>) -> Unit) {
     get(
