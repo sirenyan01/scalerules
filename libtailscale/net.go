@@ -98,7 +98,6 @@ func (b *backend) updateTUN(rcfg *router.Config, dcfg *dns.OSConfig) (err error)
 		if b.devices.Down() {
 			log.Printf("updateTUN: tunnel brought down: %v", err)
 		}
-		vpnService.service.UpdateVpnStatus(false)
 		return nil
 	}
 
@@ -262,6 +261,9 @@ func closeFileDescriptor() error {
 func (b *backend) CloseTUNs() {
 	b.lastCfg = nil
 	b.devices.Shutdown()
+	if vpnService.service != nil {
+		vpnService.service.UpdateVpnStatus(false)
+	}
 }
 
 // ifname is the interface name retrieved from LinkProperties on network change. If a network is lost, an empty string is passed in.

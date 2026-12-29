@@ -62,7 +62,7 @@ class ExitNodeFailoverMonitor(
     val prefs = Notifier.prefs.value
     // An offline peer can lose its advertised routes. Keep its online state visible.
     val peers = map?.Peers.orEmpty()
-    val vpnActive = App.get().getAppScopedViewModel().vpnActive.value
+    val vpnActive = App.get().confirmedVpnActive.value
     return Snapshot(
         cfg,
         prefs?.ControlURL,
@@ -81,7 +81,7 @@ class ExitNodeFailoverMonitor(
     if (job != null) return
     job = scope.launch {
       val engine = combine(Notifier.netmap, Notifier.prefs, Notifier.state) { _, _, _ -> Unit }
-      combine(engine, App.get().getAppScopedViewModel().vpnActive, config, ready) { _, _, _, _ ->
+      combine(engine, App.get().confirmedVpnActive, config, ready) { _, _, _, _ ->
             snapshot()
           }
           .distinctUntilChanged()

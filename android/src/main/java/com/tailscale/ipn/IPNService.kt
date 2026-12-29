@@ -31,6 +31,8 @@ open class IPNService : VpnService(), libtailscale.IPNService {
     return randomID
   }
 
+  override fun isTunnelActive(): Boolean = app.confirmedVpnActive.value
+
   override fun updateVpnStatus(status: Boolean) {
     app.getAppScopedViewModel().setVpnActive(status)
   }

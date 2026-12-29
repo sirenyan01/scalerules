@@ -197,7 +197,13 @@ func (a *App) runBackend(ctx context.Context, hardwareAttestation bool) error {
 			configErrs <- b.updateTUN(cfg.rcfg, cfg.dcfg)
 		case s := <-onVPNRequested:
 			if vpnService.service != nil && vpnService.service.ID() == s.ID() {
-				// Still the same VPN instance, do nothing
+				// Explicit repeated requests can recover an unapplied or lost Android TUN.
+				if state >= ipn.Starting && cfg.rcfg != nil && len(cfg.rcfg.LocalAddrs) > 0 &&
+					(!s.IsTunnelActive() || b.isConfigNonNilAndDifferent(cfg.rcfg, cfg.dcfg)) {
+					if err := b.updateTUN(cfg.rcfg, cfg.dcfg); err != nil {
+						a.closeVpnService(err, b)
+					}
+				}
 				break
 			}
 			netns.SetAndroidProtectFunc(func(fd int) error {

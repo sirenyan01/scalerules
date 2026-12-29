@@ -27,6 +27,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import com.tailscale.ipn.mdm.MDMSettings
 import com.tailscale.ipn.mdm.MDMSettingsChangedReceiver
+import com.tailscale.ipn.rules.observeAndroidVpn
 import com.tailscale.ipn.ui.localapi.Client
 import com.tailscale.ipn.ui.localapi.Request
 import com.tailscale.ipn.ui.model.Ipn
@@ -51,6 +52,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -189,21 +191,32 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
     NetworkChangeCallback.monitorDnsChanges(connectivityManager, dns)
     initViewModels()
     applicationScope.launch {
+      combine(getAppScopedViewModel().vpnActive, observeAndroidVpn(connectivityManager)) { backend,
+          android ->
+            backend && android
+          }
+          .distinctUntilChanged()
+          .collect { confirmedVpnActive.value = it }
+    }
+    applicationScope.launch {
       val restrictionsManager =
           getSystemService(Context.RESTRICTIONS_SERVICE) as RestrictionsManager
       MDMSettings.update(get(), restrictionsManager)
     }
     applicationScope.launch {
       Notifier.state.collect { _ ->
-        combine(Notifier.state, MDMSettings.forceEnabled.flow, Notifier.prefs, Notifier.netmap) {
-                state,
-                forceEnabled,
-                prefs,
-                netmap ->
-              Triple(state, forceEnabled, getExitNodeName(prefs, netmap))
+        combine(
+                Notifier.state,
+                MDMSettings.forceEnabled.flow,
+                Notifier.prefs,
+                Notifier.netmap,
+                confirmedVpnActive,
+            ) { state, forceEnabled, prefs, netmap, tunnelActive ->
+              Triple(state, forceEnabled, getExitNodeName(prefs, netmap)) to tunnelActive
             }
             .distinctUntilChanged()
-            .collect { (state, hideDisconnectAction, exitNodeName) ->
+            .collect { (status, tunnelActive) ->
+              val (state, hideDisconnectAction, exitNodeName) = status
               val ableToStartVPN = state > Ipn.State.NeedsMachineAuth
               // If VPN is stopped, show a disconnected notification. If it is running as a
               // foreground
@@ -213,7 +226,7 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
               }
               val vpnRunning = state == Ipn.State.Starting || state == Ipn.State.Running
               updateConnStatus(ableToStartVPN)
-              QuickToggleService.setVPNRunning(vpnRunning)
+              QuickToggleService.setVPNRunning(vpnRunning && tunnelActive)
               // Update notification status when VPN is running
               if (vpnRunning) {
                 notifyStatus(
@@ -553,6 +566,8 @@ class App : UninitializedApp(), libtailscale.AppContext, ViewModelStoreOwner {
  * effects from starting the Go backend (such as launching the VPN).
  */
 open class UninitializedApp : Application() {
+  internal val confirmedVpnActive = MutableStateFlow(false)
+
   companion object {
     const val TAG = "UninitializedApp"
     const val STATUS_NOTIFICATION_ID = 1
@@ -715,12 +730,13 @@ open class UninitializedApp : Application() {
       hideDisconnectAction: Boolean,
       exitNodeName: String? = null,
   ): Notification {
-    val title = getString(if (vpnRunning) R.string.connected else R.string.not_connected)
+    val connected = vpnRunning && confirmedVpnActive.value
+    val title = getString(if (connected) R.string.connected else R.string.not_connected)
     val message =
-        if (vpnRunning && exitNodeName != null) {
+        if (connected && exitNodeName != null) {
           getString(R.string.using_exit_node, exitNodeName)
         } else null
-    val icon = if (vpnRunning) R.drawable.ic_notification else R.drawable.ic_notification_disabled
+    val icon = if (connected) R.drawable.ic_notification else R.drawable.ic_notification_disabled
     val action =
         if (vpnRunning) IPNReceiver.INTENT_DISCONNECT_VPN else IPNReceiver.INTENT_CONNECT_VPN
     val actionLabel = getString(if (vpnRunning) R.string.disconnect else R.string.connect)

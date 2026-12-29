@@ -103,6 +103,9 @@ type IPNService interface {
 	DisconnectVPN()
 
 	UpdateVpnStatus(bool)
+
+	// IsTunnelActive reports whether Android and the backend confirm the tunnel.
+	IsTunnelActive() bool
 }
 
 // VPNServiceBuilder corresponds to Android's VpnService.Builder.
