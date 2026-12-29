@@ -31,10 +31,13 @@ android {
     minSdk = 26
     targetSdk = androidApiLevel
 
-    versionCode = computeVersionCode()
+    // F-Droid builds (-PFDROID=true) derive the version code from the version name.
+    versionCode = if (isFdroid()) computeFdroidVersionCode() else computeVersionCode()
     versionName =
         project.findProperty("SCALERULES_VERSION")?.toString() ?: getVersionProperty("VERSION_LONG")
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    buildConfigField("boolean", "FDROID", isFdroid().toString())
 
     buildConfigField(
         "boolean",
@@ -53,6 +56,11 @@ android {
   buildFeatures {
     buildConfig = true
     compose = true
+  }
+
+  // F-Droid builds ship without the self-updater components and install permission.
+  if (isFdroid()) {
+    sourceSets.getByName("release").manifest.srcFile("src/fdroid/AndroidManifest.xml")
   }
 
   flavorDimensions += "version"
@@ -164,6 +172,24 @@ fun computeVersionCode(): Int {
 
   val platform = if (isTV()) 1 else 0
   return (base + platform).toInt()
+}
+
+fun isFdroid(): Boolean {
+  return project.findProperty("FDROID")?.toString() == "true"
+}
+
+// 0.6.0 -> 400060000. Above all time-based codes of the GitHub builds published so far.
+fun computeFdroidVersionCode(): Int {
+  val name = project.findProperty("SCALERULES_VERSION")?.toString().orEmpty()
+  val match =
+      requireNotNull(Regex("""(\d+)\.(\d+)\.(\d+)""").matchEntire(name)) {
+        "FDROID builds need -PSCALERULES_VERSION=x.y.z"
+      }
+  val (major, minor, patch) = match.destructured
+  require(minor.toInt() < 100 && patch.toInt() < 1000) { "Version component out of range: $name" }
+  val platform = if (isTV()) 1 else 0
+  return 400_000_000 + major.toInt() * 1_000_000 + minor.toInt() * 10_000 + patch.toInt() * 10 +
+      platform
 }
 
 fun isTV(): Boolean {
