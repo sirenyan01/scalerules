@@ -98,6 +98,7 @@ func (b *backend) updateTUN(rcfg *router.Config, dcfg *dns.OSConfig) (err error)
 		if b.devices.Down() {
 			log.Printf("updateTUN: tunnel brought down: %v", err)
 		}
+		vpnService.service.UpdateVpnStatus(false)
 		return nil
 	}
 
@@ -207,12 +208,10 @@ func (b *backend) updateTUN(rcfg *router.Config, dcfg *dns.OSConfig) (err error)
 		}
 		return fmt.Errorf("VpnService.Builder.establish: %v", err)
 	}
-	log.Printf("Setting vpn activity status to true")
-	vpnService.service.UpdateVpnStatus(true)
-	log.Printf("updateTUN: established VPN")
 
 	if parcelFD == nil {
 		log.Printf("updateTUN: could not establish VPN because builder.Establish returned a nil ParcelFileDescriptor")
+		vpnService.service.UpdateVpnStatus(false)
 		return errVPNNotPrepared
 	}
 
@@ -222,6 +221,7 @@ func (b *backend) updateTUN(rcfg *router.Config, dcfg *dns.OSConfig) (err error)
 	vpnService.fd = tunFD
 
 	if err != nil {
+		vpnService.service.UpdateVpnStatus(false)
 		return fmt.Errorf("detachFd: %v", err)
 	}
 	log.Printf("updateTUN: detached FD")
@@ -230,6 +230,7 @@ func (b *backend) updateTUN(rcfg *router.Config, dcfg *dns.OSConfig) (err error)
 	tunDev, _, err := tun.CreateUnmonitoredTUNFromFD(int(tunFD))
 	if err != nil {
 		closeFileDescriptor()
+		vpnService.service.UpdateVpnStatus(false)
 		return err
 	}
 	log.Printf("updateTUN: created TUN device")
@@ -241,6 +242,7 @@ func (b *backend) updateTUN(rcfg *router.Config, dcfg *dns.OSConfig) (err error)
 		log.Printf("tunnel brought up")
 	}
 
+	vpnService.service.UpdateVpnStatus(true)
 	b.lastCfg = rcfg
 	b.lastDNSCfg = dcfg
 	return nil
