@@ -11,7 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
@@ -25,6 +29,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-$api.$minor" "build-tools;$tools" "ndk;23.1.7779620"
       - name: Format and check Kotlin using project Gradle wrapper
         run: |
+          make version
           cd android
           ./gradlew --no-daemon ktfmtFormat ktfmtCheck
       - name: Show formatting-only patch for review
