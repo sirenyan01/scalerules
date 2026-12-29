@@ -1,0 +1,36 @@
+name: PR 59 formatter preview
+on:
+  push:
+    branches: [ci/format-pr59-preview]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install pinned Android SDK components
+        run: |
+          set -euo pipefail
+          api=$(sed -n 's/^androidCompileSdk=//p' android/gradle.properties)
+          minor=$(sed -n 's/^androidCompileSdkMinor=//p' android/gradle.properties)
+          tools=$(sed -n 's/^androidBuildToolsVersion=//p' android/gradle.properties)
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-$api.$minor" "build-tools;$tools" "ndk;23.1.7779620"
+      - name: Format and check Kotlin using project Gradle wrapper
+        run: |
+          cd android
+          ./gradlew --no-daemon ktfmtFormat ktfmtCheck
+      - name: Show formatting-only patch for review
+        if: always()
+        run: |
+          git diff --stat
+          echo 'FORMAT_PATCH_BEGIN'
+          git diff --no-color -- android/src
+          echo 'FORMAT_PATCH_END'
