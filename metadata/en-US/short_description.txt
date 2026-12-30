@@ -1,1 +1,1 @@
-Mesh VPN based on WireGuard
+Tailscale and Headscale VPN with your own connection rules
