@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged only for release builds with -PFDROID=true: removes the self-updater. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission
+        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
+        tools:node="remove" />
+
+    <application>
+        <activity
+            android:name="com.tailscale.ipn.updates.UpdatesActivity"
+            tools:node="remove" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            tools:node="remove" />
+    </application>
+</manifest>

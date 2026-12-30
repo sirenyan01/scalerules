@@ -50,6 +50,7 @@ class UpdateWorker(context: Context, parameters: WorkerParameters) :
 
   companion object {
     fun schedule(context: Context) {
+      if (BuildConfig.FDROID) return
       val work = WorkManager.getInstance(context)
       if (!UpdateClient(context).automatic) {
         work.cancelUniqueWork("scalerules_update_check")

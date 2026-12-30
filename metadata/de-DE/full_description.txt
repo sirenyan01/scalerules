@@ -1,0 +1,11 @@
+ScaleRules ist ein unabhängiger Android-VPN-Client für Tailscale und Headscale mit automatischen Verbindungsregeln, die du selbst festlegst.
+
+• Regeln nach WLAN-Name (SSID), beliebigem WLAN, Mobilfunk oder Offline
+• VPN verbinden, trennen oder Zustand unverändert lassen; die erste passende Regel gewinnt
+• Exit-Node-Failover
+• Protokoll der Regelentscheidungen, das lokal bleibt
+• Oberfläche auf Deutsch und Englisch
+
+Für WLAN-Regeln verlangt Android die genaue Standortberechtigung und aktivierte Standortdienste.
+
+ScaleRules ist kein offizielles Produkt von Tailscale. WireGuard ist eine eingetragene Marke von Jason A. Donenfeld.

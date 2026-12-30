@@ -254,6 +254,7 @@ class UpdatesActivity : ComponentActivity() {
 /** Check once per day when opening the app. No background job or VPN dependency. */
 @Composable
 fun UpdatePrompt() {
+  if (BuildConfig.FDROID) return
   val context = LocalContext.current
   val client = remember { UpdateClient(context.applicationContext) }
   var available by remember { mutableStateOf<Release?>(null) }
