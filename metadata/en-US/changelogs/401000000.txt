@@ -1,1 +1,1 @@
-First stable release.
+First major stable release: more reliable VPN startup after reboot, improved exit-node failover, localized warnings and updated dependencies.
