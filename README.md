@@ -26,15 +26,15 @@
 
 ScaleRules is an independent Android VPN client for **Tailscale and Headscale**, with automatic connection rules that you define yourself.
 
-Current stable release: **[0.5.1](https://github.com/teddybaerd/scalerules/releases/tag/v0.5.1)**.
+Current stable release: **[Latest release](https://github.com/teddybaerd/scalerules/releases/latest)**.
 
-Signed APKs are available from [GitHub Releases](https://github.com/teddybaerd/scalerules/releases). Distribution is through GitHub, the built-in updater or Obtainium. Publication on the Google Play Store is not planned.
+Signed APKs are available from [GitHub Releases](https://github.com/teddybaerd/scalerules/releases). Distribution is through GitHub, the built-in updater or Obtainium. Publication on the Google Play Store is not planned. A separate [F-Droid build](docs/FDROID.md), without the GitHub updater, is prepared for submission; it is not yet listed in F-Droid.
 
 ## Features
 
 ### Post-quantum protection for WireGuard
 
-ScaleRules includes **ML-KEM-768** through Tailscale 1.106.4. WireGuard automatically adds it to the handshake when both peers run Tailscale 1.106 or later. [Tailscale security details](https://tailscale.com/blog/pqc-key-exchange)
+ScaleRules includes **ML-KEM-768** through Tailscale 1.106.7. WireGuard automatically adds it to the handshake when both peers run Tailscale 1.106 or later. [Tailscale security details](https://tailscale.com/blog/pqc-key-exchange)
 
 ### English and German
 
@@ -120,7 +120,9 @@ Choose your sign-in method under **Settings → Accounts**: Tailscale sign-in/re
 
 ## Changes in previous builds
 
-- **0.5.1 (current):** localized exit-node warning with local date and time, and clearer Split Tunneling settings text. [Release notes](docs/releases/0.5.1.md).
+- **1.0.0:** first major stable release, improved VPN startup and exit-node failover, localized warnings and a separate F-Droid build. [Release notes](docs/releases/1.0.0.md).
+- **0.5.2:** Tailscale 1.106.7 and improved hybrid-PQ diagnostics. [Release notes](docs/releases/0.5.2.md).
+- **0.5.1:** localized exit-node warning with local date and time, and clearer Split Tunneling settings text. [Release notes](docs/releases/0.5.1.md).
 - **0.5.0:** Tailscale 1.106.4 with hybrid post-quantum WireGuard handshakes. [Release notes](docs/releases/0.5.0.md).
 - **0.4.0:** gear icon for Settings, separate automation switches and confirmed VPN status in the rule journal and ongoing notification. [Release notes](docs/releases/0.4.0.md).
 - **0.3.0:** three prioritized exit nodes, dedicated Beta failover settings, matching switch/return timing, DNS recovery checks, separate rule/failover journals and removal of automatic Tailscale diagnostic uploads. [Full release notes](docs/releases/0.3.0.md).
@@ -153,7 +155,7 @@ Temporary CI debug APKs use different signing keys and are not a permanent updat
 
 ## Security and development
 
-The VPN core is **Tailscale 1.106.4**. When both peers use Tailscale 1.106 or later, WireGuard automatically adds **ML-KEM-768** to the handshake to help protect recorded VPN traffic against future quantum decryption. [Tailscale security details](https://tailscale.com/blog/pqc-key-exchange)
+The VPN core is **Tailscale 1.106.7**. When both peers use Tailscale 1.106 or later, WireGuard automatically adds **ML-KEM-768** to the handshake to help protect recorded VPN traffic against future quantum decryption. [Tailscale security details](https://tailscale.com/blog/pqc-key-exchange)
 
 ScaleRules preserves the original Git history and license notices. Its Android application ID is `io.github.teddybaerd.scalerules`; the internal Kotlin/Java namespace is retained to simplify upstream updates.
 
@@ -184,15 +186,15 @@ ScaleRules is an independent project and is neither published nor endorsed by Ta
 
 ScaleRules ist ein unabhängiger Android-VPN-Client für **Tailscale und Headscale** mit selbst festgelegten automatischen Verbindungsregeln.
 
-Aktuelle stabile Version: **[0.5.1](https://github.com/teddybaerd/scalerules/releases/tag/v0.5.1)**.
+Aktuelle stabile Version: **[Neueste Version](https://github.com/teddybaerd/scalerules/releases/latest)**.
 
-Signierte APKs stehen unter [GitHub Releases](https://github.com/teddybaerd/scalerules/releases) bereit. Die Verteilung erfolgt über GitHub, den integrierten Updater oder Obtainium. Eine Veröffentlichung im Google Play Store ist nicht vorgesehen.
+Signierte APKs stehen unter [GitHub Releases](https://github.com/teddybaerd/scalerules/releases) bereit. Die Verteilung erfolgt über GitHub, den integrierten Updater oder Obtainium. Eine Veröffentlichung im Google Play Store ist nicht vorgesehen. Eine separate [F-Droid-Variante](docs/FDROID.md) ohne GitHub-Updater ist für die Einreichung vorbereitet; sie ist noch nicht bei F-Droid gelistet.
 
 ## Funktionen
 
 ### Post-Quanten-Schutz für WireGuard
 
-ScaleRules enthält **ML-KEM-768** über Tailscale 1.106.4. WireGuard ergänzt damit automatisch den Schlüsselaustausch, wenn beide Gegenstellen Tailscale 1.106 oder neuer nutzen. [Sicherheitsdetails von Tailscale](https://tailscale.com/blog/pqc-key-exchange)
+ScaleRules enthält **ML-KEM-768** über Tailscale 1.106.7. WireGuard ergänzt damit automatisch den Schlüsselaustausch, wenn beide Gegenstellen Tailscale 1.106 oder neuer nutzen. [Sicherheitsdetails von Tailscale](https://tailscale.com/blog/pqc-key-exchange)
 
 ### Deutsch und Englisch
 
@@ -278,7 +280,9 @@ Unter **Einstellungen → Konten** sind Tailscale-Anmeldung/Registrierung, weite
 
 ## Änderungen der bisherigen Builds
 
-- **0.5.1 (aktuell):** lokalisierte Exit-Node-Warnung mit lokalem Datum und lokaler Uhrzeit sowie klarerer Untertitel für Split Tunneling. [Release-Hinweise](docs/releases/0.5.1.md).
+- **1.0.0:** erstes Hauptrelease, zuverlässigerer VPN-Start und Exit-Node-Failover, lokalisierte Warnungen und separate F-Droid-Variante. [Release-Hinweise](docs/releases/1.0.0.md).
+- **0.5.2:** Tailscale 1.106.7 und verbesserte Hybrid-PQ-Diagnose. [Release-Hinweise](docs/releases/0.5.2.md).
+- **0.5.1:** lokalisierte Exit-Node-Warnung mit lokalem Datum und lokaler Uhrzeit sowie klarerer Untertitel für Split Tunneling. [Release-Hinweise](docs/releases/0.5.1.md).
 - **0.5.0:** Tailscale 1.106.4 mit hybridem Post-Quanten-Schlüsselaustausch für WireGuard. [Release-Hinweise](docs/releases/0.5.0.md).
 - **0.4.0:** Zahnrad für die Einstellungen, getrennte Automatikschalter und bestätigter VPN-Status im Regelprotokoll und in der Dauerbenachrichtigung. [Release-Hinweise](docs/releases/0.4.0.md).
 - **0.3.0:** drei priorisierte Exit Nodes, eigene Beta-Failover-Einstellungen, gleiche Ausweich-/Rückkehrzeiten, DNS-Prüfung nach Wechseln, getrennte Regel-/Failover-Protokolle und Entfernung automatischer Tailscale-Diagnose-Uploads. [Vollständige Release-Hinweise](docs/releases/0.3.0.md).
@@ -311,7 +315,7 @@ Temporäre CI-Debug-APKs verwenden andere Signierschlüssel und sind kein dauerh
 
 ## Sicherheit und Weiterentwicklung
 
-Der VPN-Kern ist **Tailscale 1.106.4**. Wenn beide Gegenstellen Tailscale 1.106 oder neuer nutzen, ergänzt WireGuard den Schlüsselaustausch automatisch um **ML-KEM-768**. Das schützt mitgeschnittenen VPN-Verkehr zusätzlich vor späteren Entschlüsselungsversuchen mit Quantencomputern. [Sicherheitsdetails von Tailscale](https://tailscale.com/blog/pqc-key-exchange)
+Der VPN-Kern ist **Tailscale 1.106.7**. Wenn beide Gegenstellen Tailscale 1.106 oder neuer nutzen, ergänzt WireGuard den Schlüsselaustausch automatisch um **ML-KEM-768**. Das schützt mitgeschnittenen VPN-Verkehr zusätzlich vor späteren Entschlüsselungsversuchen mit Quantencomputern. [Sicherheitsdetails von Tailscale](https://tailscale.com/blog/pqc-key-exchange)
 
 ScaleRules behält die ursprüngliche Git-Historie und die Lizenzhinweise bei. Die Android-Anwendungs-ID lautet `io.github.teddybaerd.scalerules`; der interne Kotlin-/Java-Namensraum bleibt zur einfacheren Übernahme von Upstream-Änderungen erhalten.
 

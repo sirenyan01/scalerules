@@ -1,1 +1,1 @@
-Erste stabile Version.
+Erstes stabiles Hauptrelease: zuverlässigerer VPN-Start nach Neustart, verbesserter Exit-Node-Failover, deutsche Warnmeldungen und aktualisierte Abhängigkeiten.
