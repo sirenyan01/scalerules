@@ -1,0 +1,207 @@
+name: Auto Chinese Release
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build a new Chinese revision even when upstream is unchanged
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chinese-stable-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'sirenyan01/scalerules' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      needed: ${{ steps.plan.outputs.needed }}
+      source_sha: ${{ steps.candidate.outputs.source_sha }}
+      version: ${{ steps.candidate.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test trusted release controls
+        run: python3 -m unittest discover -s scripts -p test_cn_automation.py -v
+      - name: Check the latest upstream stable release
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_RELEASE: ${{ inputs.force }}
+        run: |
+          args=()
+          if [[ "$FORCE_RELEASE" == 'true' ]]; then args+=(--force); fi
+          python3 scripts/cn_release.py plan "${args[@]}"
+      - name: Merge stable upstream while preserving Chinese release controls
+        if: steps.plan.outputs.needed == 'true'
+        run: python3 scripts/cn_release.py merge
+      - name: Install offline translation tools
+        if: steps.plan.outputs.needed == 'true'
+        run: python3 -m pip install argostranslate==1.11.0
+      - name: Verify offline translation and refresh changed UI resources
+        if: steps.plan.outputs.needed == 'true'
+        run: |
+          python3 scripts/cn_translate.py smoke
+          python3 scripts/cn_translate.py update
+          python3 scripts/cn_translate.py check
+          python3 scripts/check_translations.py
+      - name: Create the exact candidate to build
+        if: steps.plan.outputs.needed == 'true'
+        id: candidate
+        run: python3 scripts/cn_release.py candidate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.plan.outputs.needed == 'true'
+        with:
+          name: chinese-candidate
+          path: |
+            release-work/plan.json
+            release-work/source.bundle
+          retention-days: 7
+          if-no-files-found: error
+
+  keepalive:
+    needs: prepare
+    if: needs.prepare.outputs.needed == 'false' && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Keep quiet scheduled repositories active
+        run: python3 scripts/cn_release.py keepalive
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: chinese-candidate
+          path: candidate
+      - name: Check out the prepared candidate
+        env:
+          EXPECTED_SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
+        run: |
+          git fetch candidate/source.bundle HEAD
+          test "$(git rev-parse FETCH_HEAD)" = "$EXPECTED_SOURCE_SHA"
+          git checkout --detach "$EXPECTED_SOURCE_SHA"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install upstream-pinned Android components
+        run: |
+          set -euo pipefail
+          api=$(sed -n 's/^androidCompileSdk=//p' android/gradle.properties)
+          minor=$(sed -n 's/^androidCompileSdkMinor=//p' android/gradle.properties)
+          tools=$(sed -n 's/^androidBuildToolsVersion=//p' android/gradle.properties)
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-$api.$minor" "build-tools;$tools" "ndk;23.1.7779620"
+          echo "NDK_ROOT=$ANDROID_HOME/ndk/23.1.7779620" >> "$GITHUB_ENV"
+      - name: Verify translations and build the original engine
+        run: |
+          python3 scripts/cn_translate.py check
+          make libtailscale version
+      - name: Test and build the release APK
+        env:
+          CN_VERSION: ${{ needs.prepare.outputs.version }}
+        run: cd android && ./gradlew --no-daemon test assembleRelease lintVitalRelease "-PSCALERULES_VERSION=$CN_VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: chinese-unsigned
+          path: android/build/outputs/apk/release/android-release-unsigned.apk
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: chinese-validation-reports
+          path: |
+            android/build/reports/tests/
+            android/build/reports/lint-results-vitalRelease.*
+            automation/translation-report.json
+          retention-days: 30
+
+  sign:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Signing executes only our trusted controls, never scripts from the candidate.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: chinese-candidate
+          path: candidate
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: chinese-unsigned
+          path: unsigned
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install fixed signing tools
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0"'
+      - name: Sign and verify the APK with the existing Chinese certificate
+        env:
+          EXPECTED_SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
+          CN_KEYSTORE_BASE64: ${{ secrets.CN_KEYSTORE_BASE64 }}
+          CN_KEYSTORE_PASSWORD: ${{ secrets.CN_KEYSTORE_PASSWORD }}
+        run: python3 scripts/cn_release.py sign
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: chinese-signed
+          path: signed/
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, build, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: chinese-candidate
+          path: candidate
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: chinese-signed
+          path: signed
+      - name: Publish the verified Chinese APK and retain its source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
+        run: python3 scripts/cn_release.py publish

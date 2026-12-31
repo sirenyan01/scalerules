@@ -1,4 +1,4 @@
-> 本 fork 新增简体中文操作界面，当前改动位于 `feat/zh-cn-ui` 分支，详见 [中文版说明](README.zh-CN.md)。上游项目及版权归属保留如下。
+> 本 fork 提供简体中文操作界面，自动跟踪上游正式版、补齐翻译、构建测试、签名并发布 APK。请从 [Releases](https://github.com/sirenyan01/scalerules/releases/latest) 下载，详见 [中文版说明](README.zh-CN.md)。上游项目及版权归属保留如下。
 
 **This README is bilingual: [English](#english) first, followed by [Deutsch](#deutsch).**
 **Diese README ist zweisprachig: zuerst [Englisch](#english), darunter [Deutsch](#deutsch).**

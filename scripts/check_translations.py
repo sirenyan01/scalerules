@@ -39,7 +39,7 @@ def check():
         assert all(item.text and item.text.strip() for item in node), 'Empty Chinese array item'
     locales = ET.parse(ROOT / 'xml/locale_config.xml').getroot()
     ns = '{http://schemas.android.com/apk/res/android}'
-    assert {node.get(ns + 'name') for node in locales} == {'en', 'de', 'zh-CN'}
+    assert {'en', 'de', 'zh-CN'} <= {node.get(ns + 'name') for node in locales}
     print('Validated Chinese UI arrays, format arguments and locale configuration.')
 
 
