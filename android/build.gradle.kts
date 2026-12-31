@@ -27,7 +27,7 @@ android {
   }
 
   defaultConfig {
-    applicationId = "io.github.teddybaerd.scalerules"
+    applicationId = "io.github.sirenyan01.scalerules"
     minSdk = 26
     targetSdk = androidApiLevel
 

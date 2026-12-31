@@ -31,7 +31,7 @@ class UpdateClientTest {
       val foreignSignature = mock<Signature> { on { toByteArray() } doReturn byteArrayOf(4, 5, 6) }
       val installed =
           mock<PackageInfo>().apply {
-            packageName = "io.github.teddybaerd.scalerules"
+            packageName = "io.github.sirenyan01.scalerules"
             versionName = "0.1.0"
             versionCode = 100
             signatures = arrayOf(signature)

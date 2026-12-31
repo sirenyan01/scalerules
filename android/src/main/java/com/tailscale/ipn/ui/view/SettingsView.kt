@@ -189,7 +189,7 @@ fun SettingsView(
       Setting.Text(
           R.string.bug_report,
           onClick = {
-            handler.openUri("https://github.com/teddybaerd/scalerules/issues/new/choose")
+            handler.openUri("https://github.com/sirenyan01/scalerules/issues")
           },
       )
 

@@ -92,7 +92,7 @@ fun AboutView(backToSettings: BackNavigation) {
       Column(horizontalAlignment = Alignment.CenterHorizontally) {
         OpenURLButton(
             stringResource(R.string.sr_github_repository),
-            "https://github.com/teddybaerd/scalerules",
+            "https://github.com/sirenyan01/scalerules",
         )
         OpenURLButton(stringResource(R.string.acknowledgements), Links.LICENSES_URL)
         OpenURLButton(stringResource(R.string.privacy_policy), Links.PRIVACY_POLICY_URL)

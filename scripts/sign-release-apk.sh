@@ -36,7 +36,7 @@ actual = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]+)$',
 assert len(actual) == 1 and actual[0].lower() == expected, 'Signing certificate does not match the pinned fingerprint'
 print('Signing certificate matches the pinned SHA-256 fingerprint.')
 PY
-[[ $("$analyzer" manifest application-id "$working/signed.apk") == 'io.github.teddybaerd.scalerules' ]]
+[[ $("$analyzer" manifest application-id "$working/signed.apk") == 'io.github.sirenyan01.scalerules' ]]
 [[ $("$analyzer" manifest version-name "$working/signed.apk") == "$SCALERULES_VERSION" ]]
 [[ $("$analyzer" manifest debuggable "$working/signed.apk") == 'false' ]]
 "$build_tools/zipalign" -c -P 16 4 "$working/signed.apk"

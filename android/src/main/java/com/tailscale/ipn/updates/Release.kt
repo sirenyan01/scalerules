@@ -30,8 +30,8 @@ data class Release(
     val sha256: String,
 ) {
   companion object {
-    const val REPOSITORY = "https://github.com/teddybaerd/scalerules"
-    const val API = "https://api.github.com/repos/teddybaerd/scalerules/releases/latest"
+    const val REPOSITORY = "https://github.com/sirenyan01/scalerules"
+    const val API = "https://api.github.com/repos/sirenyan01/scalerules/releases/latest"
     const val MAX_APK_SIZE = 150L * 1024 * 1024
 
     fun parse(json: String): Release? {

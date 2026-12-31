@@ -93,7 +93,7 @@ jobs:
                   (destination / item.filename).write_bytes(archive.read(item))
           info = json.loads((destination / 'build-info.json').read_text())
           assert info['version'] == version and info['source_commit'] == os.environ['SOURCE_COMMIT']
-          assert info['package'] == 'io.github.teddybaerd.scalerules'
+          assert info['package'] == 'io.github.sirenyan01.scalerules'
           assert info['certificate_sha256'] == os.environ['EXPECTED_CERT']
           assert (destination / 'signing-certificate-sha256.txt').read_text().strip() == os.environ['EXPECTED_CERT']
           assert info['apk_sha256'] == digest(destination / apk_name)
@@ -114,7 +114,7 @@ jobs:
           certs = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]+)$', signature, re.M)
           assert [c.lower() for c in certs] == [os.environ['EXPECTED_CERT']]
           badging = Path('badging.txt').read_text()
-          assert "package: name='io.github.teddybaerd.scalerules'" in badging
+          assert "package: name='io.github.sirenyan01.scalerules'" in badging
           assert "versionName='" + os.environ['RELEASE_VERSION'] + "'" in badging.splitlines()[0]
           assert 'application-debuggable' not in badging
           PY

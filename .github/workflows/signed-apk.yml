@@ -121,7 +121,7 @@ jobs:
           (apk.parent / 'SHA256SUMS').write_text(digest + '  ' + apk.name + '\n')
           fingerprint = re.sub(r'[:\s]', '', os.environ['ANDROID_SIGNING_CERT_SHA256']).lower()
           (apk.parent / 'signing-certificate-sha256.txt').write_text(fingerprint + '\n')
-          (apk.parent / 'build-info.json').write_text(json.dumps({'version': version, 'source_commit': os.environ['GITHUB_SHA'], 'package': 'io.github.teddybaerd.scalerules', 'certificate_sha256': fingerprint, 'apk_sha256': digest}, indent=2) + '\n')
+          (apk.parent / 'build-info.json').write_text(json.dumps({'version': version, 'source_commit': os.environ['GITHUB_SHA'], 'package': 'io.github.sirenyan01.scalerules', 'certificate_sha256': fingerprint, 'apk_sha256': digest}, indent=2) + '\n')
           PY
       - name: Remove private signing material
         if: always()
