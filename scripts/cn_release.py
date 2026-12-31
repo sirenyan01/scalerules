@@ -20,12 +20,33 @@ def run(*args, capture=True, check=True, **kwargs):
 
 
 def api(path, optional=False):
-    result = subprocess.run(['gh', 'api', path], text=True, encoding='utf-8', capture_output=True)
-    if result.returncode:
+    for attempt in range(5):
+        result = subprocess.run(['gh', 'api', path], text=True, encoding='utf-8', capture_output=True)
+        if not result.returncode:
+            return json.loads(result.stdout)
         if optional and '404' in result.stderr:
             return None
+        transient = re.search(r'EOF|timed? out|timeout|connection|HTTP 5\d\d', result.stderr, re.I)
+        if transient and attempt < 4:
+            time.sleep(attempt + 1)
+            continue
         raise RuntimeError('GitHub API failed: ' + path + '\n' + result.stderr)
-    return json.loads(result.stdout)
+
+
+def find_release(repo, tag):
+    """The tag endpoint does not expose drafts, even to their owner."""
+    release = api(f'repos/{repo}/releases/tags/{tag}', optional=True)
+    if release:
+        return release
+    page = 1
+    while True:
+        releases = api(f'repos/{repo}/releases?per_page=100&page={page}')
+        match = next((item for item in releases if item['tag_name'] == tag), None)
+        if match:
+            return match
+        if len(releases) < 100:
+            return None
+        page += 1
 
 
 def version_tuple(value):
@@ -61,13 +82,13 @@ def plan(force=False):
     version_tuple(tag)
     if latest['draft'] or latest['prerelease']:
         raise ValueError('Refusing an unstable upstream release')
-    published = api(f'repos/{repo}/releases/tags/v{config["fork_version"]}', optional=True)
+    published = find_release(repo, f'v{config["fork_version"]}')
     same_upstream = tag == config['upstream_tag']
     if same_upstream and published and not published['draft'] and not force:
         output(needed='false', reason='No new upstream stable release')
         return
     fork_version = config['fork_version']
-    if published or not same_upstream or force:
+    if (published and not published['draft']) or not same_upstream or force:
         fork_version = next_version(fork_version, tag)
     base = run('git', 'rev-parse', 'HEAD')
     OUT.mkdir(parents=True, exist_ok=True)
@@ -200,18 +221,22 @@ def publish():
         raise ValueError('Release APK checksum mismatch')
     repo = os.environ['GITHUB_REPOSITORY']
     tag = 'v' + meta['version']
-    old = api(f'repos/{repo}/releases/tags/{tag}', optional=True)
+    old = find_release(repo, tag)
     if old and not old['draft']:
         raise ValueError('Refusing to overwrite an existing published release')
+    tag_ref = api(f'repos/{repo}/git/ref/tags/{tag}', optional=True)
+    if tag_ref and tag_ref['object']['sha'] != meta['source_commit']:
+        raise ValueError('The release tag already points to different source; refusing to move it')
     remote_sha = api(f'repos/{repo}/git/ref/heads/main')['object']['sha']
-    if remote_sha != meta['base_sha']:
+    if remote_sha not in (meta['base_sha'], meta['source_commit']):
         raise ValueError('main changed during the build; refusing to replace it. Rerun from the new main.')
     # Normal fast-forward only. Never use force push or rewrite published history.
     run('git', 'fetch', 'candidate/source.bundle', 'HEAD')
     if run('git', 'rev-parse', 'FETCH_HEAD') != meta['source_commit']:
         raise ValueError('Source bundle does not match the tested commit')
     run('git', 'merge-base', '--is-ancestor', meta['base_sha'], meta['source_commit'])
-    run('git', 'push', 'origin', meta['source_commit'] + ':refs/heads/main')
+    if remote_sha != meta['source_commit']:
+        run('git', 'push', 'origin', meta['source_commit'] + ':refs/heads/main')
     report = json.loads(run('git', 'show', meta['source_commit'] + ':automation/translation-report.json'))
     notes = (
         f'# ScaleRules 中文版 {meta["version"]}\n\n'
@@ -227,12 +252,23 @@ def publish():
     if not old:
         run('gh', 'release', 'create', tag, '--repo', repo, '--target', meta['source_commit'],
             '--title', f'ScaleRules 中文版 {meta["version"]}', '--notes-file', 'release-notes.md', '--draft')
-    run('gh', 'release', 'upload', tag, *map(str, sorted(Path('signed').iterdir())), '--repo', repo, '--clobber')
-    release = api(f'repos/{repo}/releases/tags/{tag}')
+    existing_assets = {item['name']: item for item in (old or {}).get('assets', [])}
+    pending = [path for path in sorted(Path('signed').iterdir())
+               if existing_assets.get(path.name, {}).get('digest') !=
+               'sha256:' + hashlib.sha256(path.read_bytes()).hexdigest()]
+    if pending:
+        run('gh', 'release', 'upload', tag, *map(str, pending), '--repo', repo, '--clobber')
+    else:
+        print('All draft assets already match the verified files; no upload needed.')
+    release = find_release(repo, tag)
+    if not release:
+        raise ValueError('Uploaded release draft not found')
+    release = api(f'repos/{repo}/releases/{release["id"]}')
     assets = {a['name']: a for a in release['assets']}
     if assets.get(apk.name, {}).get('digest') != 'sha256:' + meta['apk_sha256']:
         raise ValueError('Uploaded APK digest mismatch; release remains a draft')
     run('gh', 'release', 'edit', tag, '--repo', repo, '--draft=false', '--latest',
+        '--target', meta['source_commit'],
         '--notes-file', 'release-notes.md')
     print(f'https://github.com/{repo}/releases/tag/{tag}')
 

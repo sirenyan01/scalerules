@@ -70,3 +70,7 @@ __pycache__/
 security-report/
 dist/
 release-work/
+/candidate/
+/signed/
+/unsigned/
+/release-notes.md
