@@ -188,9 +188,7 @@ fun SettingsView(
       Lists.ItemDivider()
       Setting.Text(
           R.string.bug_report,
-          onClick = {
-            handler.openUri("https://github.com/sirenyan01/scalerules/issues")
-          },
+          onClick = { handler.openUri("https://github.com/sirenyan01/scalerules/issues") },
       )
 
       Lists.ItemDivider()

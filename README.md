@@ -1,4 +1,6 @@
-**This README is bilingual: [English](#english) first, followed by [Deutsch](#deutsch).**  
+> 本 fork 新增简体中文操作界面，当前改动位于 `feat/zh-cn-ui` 分支，详见 [中文版说明](README.zh-CN.md)。上游项目及版权归属保留如下。
+
+**This README is bilingual: [English](#english) first, followed by [Deutsch](#deutsch).**
 **Diese README ist zweisprachig: zuerst [Englisch](#english), darunter [Deutsch](#deutsch).**
 
 <p align="center">

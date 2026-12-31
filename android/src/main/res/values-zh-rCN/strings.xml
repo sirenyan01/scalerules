@@ -550,4 +550,6 @@
     <string name="sr_failover_peer_warning">%1$s：出口节点存在健康警告，正在检查连通性。</string>
     <string name="sr_failover_no_routes">%1$s：没有可用的出口路由。</string>
     <string name="sr_failover_no_switch">%1$s：尚未确认需要切换，或没有可连接的备用节点；VPN 保持开启。</string>
+    <string name="sr_internal_storage_path">内部存储 › %1$s</string>
+    <string name="sr_sd_card_path">SD 卡 › %1$s</string>
 </resources>

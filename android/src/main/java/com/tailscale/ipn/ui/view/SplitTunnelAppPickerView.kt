@@ -81,7 +81,7 @@ fun SplitTunnelAppPickerView(
               Row {
                 FusMenu(viewModel = model, onSwitchClick = { model.showSwitchDialog.set(true) })
                 IconButton(onClick = { model.showHeaderMenu.set(!showHeaderMenu) }) {
-                  Icon(Icons.Default.MoreVert, "menu")
+                  Icon(Icons.Default.MoreVert, stringResource(R.string.sr_menu))
                 }
               }
             },

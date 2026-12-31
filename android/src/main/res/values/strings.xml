@@ -638,5 +638,6 @@
     <string name="sr_failover_peer_warning">%1$s: exit-node health warning; checking reachability.</string>
     <string name="sr_failover_no_routes">%1$s: no exit routes available.</string>
     <string name="sr_failover_no_switch">%1$s: no confirmed reason to switch or no reachable alternative; VPN remains enabled.</string>
+    <string name="sr_internal_storage_path">Internal storage › %1$s</string>
+    <string name="sr_sd_card_path">SD card › %1$s</string>
 </resources>
-
