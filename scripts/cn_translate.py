@@ -12,6 +12,9 @@ from pathlib import Path
 RES = Path('android/src/main/res')
 MEMORY = Path('automation/translation-sources.json')
 MODEL_URL = 'https://argos-net.com/v1/translate-en_zh-1_9.argosmodel'
+MODEL_MIRROR = ('https://huggingface.co/TiberiuCristianLeon/Argostranslate/resolve/'
+                '5943ac1866209da4a4d265445285a934b31d392b/translate-en_zh-1_9.argosmodel')
+MODEL_SHA256 = '433e7c4f034d87fbe2353161e05f18646d7999452f801a4e1f0378522b9850ab'
 FORMAT = re.compile(r'%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z%]')
 PROTECTED = re.compile(
     r'%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z%]'
@@ -79,10 +82,22 @@ class ArgosTranslator:
         if not any(p.from_code == 'en' and p.to_code == 'zh' and p.package_version == '1.9' for p in installed):
             target = Path.home() / '.cache/scalerules/translate-en_zh-1_9.argosmodel'
             target.parent.mkdir(parents=True, exist_ok=True)
-            if not target.exists():
-                with urllib.request.urlopen(MODEL_URL, timeout=120) as response, target.open('wb') as out:
-                    while chunk := response.read(1024 * 1024):
-                        out.write(chunk)
+            if not target.exists() or hashlib.sha256(target.read_bytes()).hexdigest() != MODEL_SHA256:
+                errors = []
+                for url in (MODEL_URL, MODEL_MIRROR):
+                    try:
+                        request = urllib.request.Request(url, headers={'User-Agent': 'ScaleRules-CN-release/1.0'})
+                        with urllib.request.urlopen(request, timeout=120) as response, target.open('wb') as out:
+                            while chunk := response.read(1024 * 1024):
+                                out.write(chunk)
+                        if hashlib.sha256(target.read_bytes()).hexdigest() != MODEL_SHA256:
+                            raise ValueError('Translation model checksum mismatch')
+                        break
+                    except (OSError, ValueError) as error:
+                        target.unlink(missing_ok=True)
+                        errors.append(str(error))
+                else:
+                    raise RuntimeError('Cannot download the verified translation model: ' + '; '.join(errors))
             package.install_from_path(target)
         self.translate = lambda text: translate.translate(text, 'en', 'zh')
 
