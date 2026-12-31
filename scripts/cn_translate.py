@@ -4,6 +4,7 @@ import argparse
 import copy
 import hashlib
 import json
+import os
 import re
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -76,6 +77,9 @@ def bootstrap():
 
 class ArgosTranslator:
     def __init__(self):
+        # The translation package's legacy Stanza weights are incompatible with
+        # modern PyTorch. Use Argos' supported ONNX sentence splitter instead.
+        os.environ['ARGOS_CHUNK_TYPE'] = 'MINISBD'
         import argostranslate.package as package
         import argostranslate.translate as translate
         installed = package.get_installed_packages()
